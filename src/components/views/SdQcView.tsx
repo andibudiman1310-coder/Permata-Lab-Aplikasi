@@ -24,6 +24,26 @@ interface SdQcViewProps {
 
 type StatusFilter = 'all' | 'flagged' | 'ok';
 
+function getBlockYear(b: QcBlock): string {
+  const fromLabel = b.label.match(/\b(20\d{2})\b/);
+  if (fromLabel) return fromLabel[1];
+  for (let i = b.pts.length - 1; i >= 0; i--) {
+    const m = b.pts[i]?.d?.match(/\b(20\d{2})\b/);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+function getBlockCodeDisplay(b: QcBlock, showYearSuffix = false): string {
+  const stripped = b.label
+    .replace(/\b20\d{2}\b\s*[·\-–|]?\s*/g, '')
+    .trim();
+  const base = stripped || (b.lot ? `Kode ${b.lot}` : b.label);
+  if (!showYearSuffix) return base;
+  const yr = getBlockYear(b);
+  return yr && !base.includes(yr) ? `${base} (${yr})` : base;
+}
+
 export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
   const [group, setGroup] = useState<'hematologi' | 'kimia'>('hematologi');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -34,17 +54,41 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
     [blocks, group]
   );
 
-  const params = useMemo(
-    () => Array.from(new Set(groupBlocks.map((b) => b.param))),
+  const availableYears = useMemo(
+    () =>
+      Array.from(new Set(groupBlocks.map(getBlockYear).filter(Boolean))).sort(
+        (a, b) => Number(b) - Number(a)
+      ),
     [groupBlocks]
+  );
+
+  const [selectedYear, setSelectedYear] = useState<string>('');
+  const activeYear =
+    selectedYear === 'all'
+      ? 'all'
+      : availableYears.includes(selectedYear)
+      ? selectedYear
+      : availableYears[0] || 'all';
+
+  const yearBlocks = useMemo(
+    () =>
+      activeYear === 'all'
+        ? groupBlocks
+        : groupBlocks.filter((b) => getBlockYear(b) === activeYear),
+    [groupBlocks, activeYear]
+  );
+
+  const params = useMemo(
+    () => Array.from(new Set(yearBlocks.map((b) => b.param))),
+    [yearBlocks]
   );
 
   const [selectedParam, setSelectedParam] = useState<string>(params[0] || '');
   const activeParam = params.includes(selectedParam) ? selectedParam : params[0] || '';
 
   const paramBlocks = useMemo(
-    () => groupBlocks.filter((b) => b.param === activeParam),
-    [groupBlocks, activeParam]
+    () => yearBlocks.filter((b) => b.param === activeParam),
+    [yearBlocks, activeParam]
   );
 
   const [selectedBlockLabel, setSelectedBlockLabel] = useState<string>(
@@ -113,10 +157,14 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
   }, [metrics, statusFilter]);
 
   const summaryRows = useMemo(() => {
-    const sourceBlocks =
+    const baseBlocks =
       summaryScope === 'all'
         ? blocks
         : blocks.filter((b) => b.group === group);
+    const sourceBlocks =
+      activeYear === 'all'
+        ? baseBlocks
+        : baseBlocks.filter((b) => getBlockYear(b) === activeYear);
 
     return sourceBlocks.map((b) => {
       const safeSd = b.sd > 0 ? b.sd : Math.max(0.01, Math.abs(b.mean) * 0.02);
@@ -142,7 +190,7 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
         status,
       };
     });
-  }, [blocks, summaryScope, group]);
+  }, [blocks, summaryScope, group, activeYear]);
 
   return (
     <div className="space-y-5">
@@ -213,37 +261,65 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
             </button>
           </div>
 
-          <select
-            aria-label="Pilih Parameter QC"
-            value={activeParam}
-            onChange={(e) => {
-              setSelectedParam(e.target.value);
-              setSelectedPointIdx(null);
-            }}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
-          >
-            {params.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)]">Tahun:</span>
+            <select
+              aria-label="Pilih Tahun QC"
+              value={activeYear}
+              onChange={(e) => {
+                setSelectedYear(e.target.value);
+                setSelectedPointIdx(null);
+              }}
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
+            >
+              <option value="all">Semua Tahun</option>
+              {availableYears.map((yr) => (
+                <option key={yr} value={yr}>
+                  {yr}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <select
-            aria-label="Pilih Kode, Periode, atau Lot QC"
-            value={activeBlock?.label || ''}
-            onChange={(e) => {
-              setSelectedBlockLabel(e.target.value);
-              setSelectedPointIdx(null);
-            }}
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
-          >
-            {paramBlocks.map((b, idx) => (
-              <option key={`${b.label}-${idx}`} value={b.label}>
-                {b.label}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)]">Parameter:</span>
+            <select
+              aria-label="Pilih Parameter QC"
+              value={activeParam}
+              onChange={(e) => {
+                setSelectedParam(e.target.value);
+                setSelectedPointIdx(null);
+              }}
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
+            >
+              {params.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+              {group === 'hematologi' ? 'Kode:' : 'Lot:'}
+            </span>
+            <select
+              aria-label="Pilih Kode atau Lot Standar Deviasi QC"
+              value={activeBlock?.label || ''}
+              onChange={(e) => {
+                setSelectedBlockLabel(e.target.value);
+                setSelectedPointIdx(null);
+              }}
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
+            >
+              {paramBlocks.map((b, idx) => (
+                <option key={`${b.label}-${idx}`} value={b.label}>
+                  {getBlockCodeDisplay(b, activeYear === 'all')}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {metrics && (
@@ -563,7 +639,9 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-                  Ringkasan Semua Parameter &amp; Kode / Lot QC ({summaryRows.length})
+                  Ringkasan Semua Parameter &amp; Kode / Lot QC{' '}
+                  {activeYear === 'all' ? '(Semua Tahun)' : `(Tahun ${activeYear})`} ·{' '}
+                  {summaryRows.length}
                 </h2>
                 <p className="text-xs text-[var(--ink-muted)] mt-0.5">
                   Klik salah satu baris untuk memuat grafik Levey-Jennings parameter &amp; kode tersebut
@@ -601,6 +679,7 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
                   <tr className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)]">
                     <th className="py-2 px-2 text-left font-semibold">Kelompok</th>
                     <th className="py-2 px-2 text-left font-semibold">Parameter</th>
+                    <th className="py-2 px-2 text-left font-semibold">Tahun</th>
                     <th className="py-2 px-2 text-left font-semibold">Kode / Lot</th>
                     <th className="py-2 px-2 text-right font-semibold">Data</th>
                     <th className="py-2 px-2 text-right font-semibold">Mean</th>
@@ -610,7 +689,8 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {summaryRows.map((row) => {
+                  {summaryRows.map((row, idx) => {
+                    const rowYear = getBlockYear(row.block);
                     const isCurrent =
                       row.block.group === activeBlock.group &&
                       row.block.param === activeBlock.param &&
@@ -618,9 +698,12 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
 
                     return (
                       <tr
-                        key={`${row.block.group}-${row.block.param}-${row.block.label}`}
+                        key={`${row.block.group}-${row.block.param}-${row.block.label}-${idx}`}
                         onClick={() => {
                           setGroup(row.block.group);
+                          if (rowYear && activeYear !== 'all') {
+                            setSelectedYear(rowYear);
+                          }
                           setSelectedParam(row.block.param);
                           setSelectedBlockLabel(row.block.label);
                           setSelectedPointIdx(null);
@@ -638,8 +721,11 @@ export function SdQcView({ blocks, live, onRefresh }: SdQcViewProps) {
                         <td className="py-2 px-2 font-bold text-[var(--ink-primary)]">
                           {row.block.param}
                         </td>
+                        <td className="py-2 px-2 font-mono-num text-[var(--ink-muted)] whitespace-nowrap">
+                          {rowYear || '—'}
+                        </td>
                         <td className="py-2 px-2 text-[var(--ink-secondary)]">
-                          {row.block.label}
+                          {getBlockCodeDisplay(row.block, false)}
                         </td>
                         <td className="py-2 px-2 text-right font-mono-num text-[var(--ink-secondary)]">
                           {row.block.pts.length}
