@@ -4,10 +4,14 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  BarChart3,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
+  FileDown,
+  FileSpreadsheet,
   FlaskConical,
+  Link2,
   Pause,
   Play,
   ShieldCheck,
@@ -28,6 +32,7 @@ import {
 } from '../../data/labData';
 import { AnimatedNumber } from '../charts/AnimatedNumber';
 import { ComboTrendChart } from '../charts/ComboTrendChart';
+import { PuskesmasLogo } from '../PuskesmasLogo';
 
 interface HomeViewProps {
   annual: AnnualReportData;
@@ -100,7 +105,7 @@ export function HomeView({
       const st = getReagentStatus(it);
       if (st === 'Habis' || st === 'Order') perluOrder++;
       else if (st === 'Aman') aman++;
-      if (/KEDALUWARSA/i.test(it.w)) expired++;
+      if (/KEDALUWARSA/i.test(it.w) && it.e > 0) expired++;
     });
     return {
       total: latestStok.items.length,
@@ -178,16 +183,24 @@ export function HomeView({
         className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 sm:p-6"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
-              {settings.heroKicker}
-            </p>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-              {settings.heroTitle}
-            </h1>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              {settings.heroDesc}
-            </p>
+          <div className="flex items-start gap-3.5 max-w-2xl">
+            <PuskesmasLogo sizeClass="w-12 h-12 mt-0.5" />
+            <div className="space-y-1.5 min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
+                {settings.heroKicker}
+              </p>
+              <p className="text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] tracking-tight">
+                <span className="text-[var(--accent)]">PERMATA LAB</span>
+                <span className="mx-1.5 font-normal text-[var(--ink-muted)]">—</span>
+                <span>Permudah Mendapatkan Data Laboratorium</span>
+              </p>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
+                {settings.heroTitle}
+              </h1>
+              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+                {settings.heroDesc}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -230,9 +243,11 @@ export function HomeView({
           onClick={() => onNavigate('ringkasan')}
           className="text-left rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 sm:p-5 transition-colors hover:border-[var(--accent)]/50 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] font-medium">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] font-medium">
             <span>Total Pemeriksaan ({activeYear})</span>
-            <Activity className="w-4 h-4 text-[var(--accent)]" />
+            <span className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+              <Activity className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight">
             <AnimatedNumber value={activeExams} />
@@ -256,9 +271,11 @@ export function HomeView({
           onClick={() => onNavigate('ringkasan')}
           className="text-left rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 sm:p-5 transition-colors hover:border-[var(--accent)]/50 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] font-medium">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] font-medium">
             <span>Kunjungan Pasien ({activeYear})</span>
-            <FlaskConical className="w-4 h-4 text-teal-600" />
+            <span className="w-8 h-8 rounded-xl bg-teal-500/12 text-teal-600 flex items-center justify-center shrink-0">
+              <FlaskConical className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight">
             <AnimatedNumber value={activeVisits} />
@@ -279,9 +296,11 @@ export function HomeView({
           onClick={() => onNavigate('stok')}
           className="text-left rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 sm:p-5 transition-colors hover:border-[var(--accent)]/50 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] font-medium">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] font-medium">
             <span>Stok Perlu Order / Habis</span>
-            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-600 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight">
             <AnimatedNumber value={stokSummary.perluOrder} />
@@ -301,9 +320,11 @@ export function HomeView({
           onClick={() => onNavigate('mutu')}
           className="text-left rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 sm:p-5 transition-colors hover:border-[var(--accent)]/50 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] font-medium">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] font-medium">
             <span>Mutu Waktu Tunggu ({mutuLatest.yr})</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight">
             <AnimatedNumber value={mutuLatest.avg} digits={1} suffix="%" />
@@ -319,43 +340,72 @@ export function HomeView({
       </section>
 
       {/* Main Chart + Side Feed */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-base font-bold text-[var(--ink-primary)]">
-                Grafik Pemeriksaan &amp; Kunjungan Lab
-              </h2>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Klik batang tahun pada grafik atau pilih tahun untuk memperbarui ringkasan KPI
-              </p>
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+        <div className="lg:col-span-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-base font-bold text-[var(--ink-primary)]">
+                  Grafik Pemeriksaan &amp; Kunjungan Lab
+                </h2>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Klik batang tahun pada grafik atau pilih tahun untuk memperbarui ringkasan KPI
+                </p>
+              </div>
+              <select
+                aria-label="Pilih Tahun Ringkasan"
+                value={safeIdx}
+                onChange={(e) => setSelectedYearIdx(Number(e.target.value))}
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
+              >
+                {annual.years.map((y, idx) => (
+                  <option key={y} value={idx}>
+                    Tahun {y}
+                  </option>
+                ))}
+              </select>
             </div>
-            <select
-              aria-label="Pilih Tahun Ringkasan"
-              value={safeIdx}
-              onChange={(e) => setSelectedYearIdx(Number(e.target.value))}
-              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-            >
-              {annual.years.map((y, idx) => (
-                <option key={y} value={idx}>
-                  Tahun {y}
-                </option>
-              ))}
-            </select>
+
+            <ComboTrendChart
+              labels={annual.years.map(String)}
+              barValues={yearTotals}
+              lineValues={annual.visits}
+              barLabel="Total Pemeriksaan"
+              lineLabel="Kunjungan Pasien"
+              barColor="#1668e3"
+              lineColor="#0d9488"
+              selectedIndex={safeIdx}
+              onSelectIndex={(idx) => setSelectedYearIdx(idx)}
+              height={295}
+            />
           </div>
 
-          <ComboTrendChart
-            labels={annual.years.map(String)}
-            barValues={yearTotals}
-            lineValues={annual.visits}
-            barLabel="Total Pemeriksaan"
-            lineLabel="Kunjungan Pasien"
-            barColor="#1668e3"
-            lineColor="#0d9488"
-            selectedIndex={safeIdx}
-            onSelectIndex={(idx) => setSelectedYearIdx(idx)}
-            height={290}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--border-hairline)]">
+            <div className="rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-hairline)] px-3.5 py-2.5">
+              <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                Akumulasi {annual.years[0]}–{annual.years[annual.years.length - 1]}
+              </p>
+              <p className="text-sm font-bold font-mono-num text-[var(--ink-primary)] mt-0.5">
+                {fmtID(yearTotals.reduce((a, b) => a + b, 0))} pemeriksaan
+              </p>
+            </div>
+            <div className="rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-hairline)] px-3.5 py-2.5">
+              <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                Total Kunjungan Multi-Tahun
+              </p>
+              <p className="text-sm font-bold font-mono-num text-[var(--ink-primary)] mt-0.5">
+                {fmtID(annual.visits.reduce((a, b) => a + b, 0))} pasien
+              </p>
+            </div>
+            <div className="rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-hairline)] px-3.5 py-2.5">
+              <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                Jenis Parameter Terpantau
+              </p>
+              <p className="text-sm font-bold font-mono-num text-[var(--ink-primary)] mt-0.5">
+                {fmtID(annual.exams.filter(([, v]) => (v[safeIdx] || 0) > 0).length)} / {annual.exams.length} aktif
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Right column: Activity Feed & Interactive Announcement Carousel */}
@@ -464,6 +514,84 @@ export function HomeView({
               })}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Ringkasan Kemudahan Aplikasi PERMATA LAB */}
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-base font-bold text-[var(--ink-primary)]">
+              Kemudahan Aplikasi PERMATA LAB
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+              <span className="font-semibold text-[var(--accent)]">
+                Permudah Mendapatkan Data Laboratorium
+              </span>{' '}
+              — ringkas, terintegrasi, dan siap pakai untuk pelayanan harian maupun pelaporan.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          {[
+            {
+              title: 'Sinkronisasi Google Sheets dan Tambah Sumber',
+              desc: 'Data tahunan, bulanan, harian, stok, hingga QC tersinkronisasi otomatis. Tautan spreadsheet baru dapat ditambahkan langsung melalui menu Pengaturan.',
+              icon: FileSpreadsheet,
+              target: 'pengaturan' as ViewId,
+              cta: 'Kelola Sumber',
+            },
+            {
+              title: 'Grafik dan Analitik dalam Satu Layar',
+              desc: 'Pantau tren tahunan, harian, rekap bulanan, sebaran kelurahan, indikator mutu waktu tunggu, serta grafik QC Levey-Jennings.',
+              icon: BarChart3,
+              target: 'ringkasan' as ViewId,
+              cta: 'Lihat Grafik',
+            },
+            {
+              title: 'Kontrol Stok dan Ekspor Order Excel',
+              desc: 'Deteksi otomatis reagen berstatus aman, perlu order, atau habis dengan filter kedaluwarsa aktif, lalu unduh daftar order langsung ke format Excel (.xlsx).',
+              icon: FileDown,
+              target: 'stok' as ViewId,
+              cta: 'Cek Stok',
+            },
+            {
+              title: 'Portal & Tautan, Jadwal, dan Akses Aman',
+              desc: 'Akses cepat portal Kemenkes, spreadsheet lab, link kepegawaian, jadwal kalibrasi, tiga tema nyaman di mata, serta masuk akun aman dengan reset sandi email.',
+              icon: Link2,
+              target: 'links' as ViewId,
+              cta: 'Buka Portal & Tautan',
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.title}
+                type="button"
+                onClick={() => onNavigate(item.target)}
+                className="group text-left rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 hover:bg-[var(--accent-soft)]/50 hover:border-[var(--accent)]/45 p-3.5 transition-colors flex flex-col justify-between gap-2.5 cursor-pointer"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <h3 className="text-xs font-bold text-[var(--ink-primary)] leading-snug">
+                      {item.title}
+                    </h3>
+                  </div>
+                  <p className="text-[11.5px] text-[var(--ink-secondary)] leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)]">
+                  <span>{item.cta}</span>
+                  <ArrowUpRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { fmtID } from '../../data/labData';
 import { CHART_PALETTE } from './chartUtils';
@@ -22,10 +22,11 @@ export function InteractiveDonutChart({
   slices,
   centerLabel = 'Total',
   unit = '',
-  size = 210,
+  size = 216,
   selectedLabel = null,
   onSelectSlice,
 }: InteractiveDonutChartProps) {
+  const uid = useId().replace(/:/g, '');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const cleanSlices = useMemo(
@@ -43,8 +44,8 @@ export function InteractiveDonutChart({
 
   const cx = size / 2;
   const cy = size / 2;
-  const radius = size * 0.36;
-  const strokeW = size * 0.145;
+  const radius = size * 0.35;
+  const strokeW = size * 0.14;
   const circumference = 2 * Math.PI * radius;
 
   let cumulativeOffset = 0;
@@ -72,9 +73,41 @@ export function InteractiveDonutChart({
 
   return (
     <div className="flex flex-col sm:flex-row items-center gap-5 w-full">
-      {/* SVG Ring */}
+      {/* Modern Precision SVG Ring Gauge */}
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-full -rotate-90 overflow-visible">
+          <defs>
+            {arcs.map((arc, i) => (
+              <linearGradient
+                key={`dg-${i}`}
+                id={`donut-grad-${uid}-${i}`}
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor={arc.color} stopOpacity="1" />
+                <stop offset="100%" stopColor={arc.color} stopOpacity="0.88" />
+              </linearGradient>
+            ))}
+            <filter id={`donut-glow-${uid}`} x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#0f172a" floodOpacity="0.22" />
+            </filter>
+          </defs>
+
+          {/* Outer precision telemetry ring */}
+          <circle
+            cx={cx}
+            cy={cy}
+            r={radius + strokeW / 2 + 5}
+            fill="none"
+            stroke="var(--border-hairline)"
+            strokeWidth={1}
+            strokeDasharray="2 4"
+            opacity={0.75}
+          />
+
+          {/* Base track ring */}
           <circle
             cx={cx}
             cy={cy}
@@ -83,37 +116,60 @@ export function InteractiveDonutChart({
             stroke="var(--surface-muted)"
             strokeWidth={strokeW}
           />
+
+          {/* Inner concentric well ring */}
+          <circle
+            cx={cx}
+            cy={cy}
+            r={radius - strokeW / 2 - 4}
+            fill="var(--surface-muted)"
+            fillOpacity={0.28}
+            stroke="var(--border-hairline)"
+            strokeWidth={1}
+            opacity={0.75}
+          />
+
+          {/* Segmented Donut Arcs */}
           {arcs.map((arc, i) => {
             const isActive = activeIdx === i;
             const dimmed = activeIdx >= 0 && !isActive;
-            const gap = arcs.length > 1 ? Math.min(3, arc.len * 0.25) : 0;
+            const gap = arcs.length > 1 ? Math.min(3.5, arc.len * 0.25) : 0;
+            const dashLen = Math.max(0.75, arc.len - gap);
             return (
-              <motion.circle
+              <motion.g
                 key={arc.label}
-                cx={cx}
-                cy={cy}
-                r={radius}
-                fill="none"
-                stroke={arc.color}
-                strokeWidth={isActive ? strokeW + 5 : strokeW}
-                strokeDasharray={`${Math.max(0.5, arc.len - gap)} ${circumference}`}
-                strokeDashoffset={arc.dashOffset}
-                strokeLinecap="butt"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: dimmed ? 0.38 : 1 }}
-                transition={{ duration: 0.2 }}
-                className="cursor-pointer transition-all duration-150"
-                onMouseEnter={() => setHoveredIdx(i)}
-                onMouseLeave={() => setHoveredIdx(null)}
-                onClick={() => onSelectSlice?.(arc.label)}
-              />
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{
+                  opacity: dimmed ? 0.32 : 1,
+                  scale: isActive ? 1.03 : 1,
+                }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                style={{ transformOrigin: `${cx}px ${cy}px` }}
+              >
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={radius}
+                  fill="none"
+                  stroke={`url(#donut-grad-${uid}-${i})`}
+                  strokeWidth={isActive ? strokeW + 5.5 : strokeW}
+                  strokeDasharray={`${dashLen} ${circumference}`}
+                  strokeDashoffset={arc.dashOffset}
+                  strokeLinecap="butt"
+                  filter={isActive ? `url(#donut-glow-${uid})` : undefined}
+                  className="cursor-pointer transition-[stroke-width] duration-150"
+                  onMouseEnter={() => setHoveredIdx(i)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  onClick={() => onSelectSlice?.(arc.label)}
+                />
+              </motion.g>
             );
           })}
         </svg>
 
         {/* Dynamic Center Readout */}
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-5">
-          <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate max-w-[115px]">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+          <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate max-w-[108px]">
             {activeArc ? activeArc.label : centerLabel}
           </span>
           <span className="text-xl font-bold text-[var(--ink-primary)] font-mono-num leading-tight mt-0.5">
@@ -121,16 +177,21 @@ export function InteractiveDonutChart({
             {unit}
           </span>
           {activeArc ? (
-            <span className="text-[11px] font-semibold font-mono-num" style={{ color: activeArc.color }}>
-              {activeArc.pct}%
+            <span
+              className="text-[11px] font-bold font-mono-num mt-0.5"
+              style={{ color: activeArc.color }}
+            >
+              {activeArc.pct}% porsi
             </span>
           ) : (
-            <span className="text-[10.5px] text-[var(--ink-muted)]">{arcs.length} kategori</span>
+            <span className="text-[10.5px] text-[var(--ink-muted)] mt-0.5">
+              {arcs.length} kategori
+            </span>
           )}
         </div>
       </div>
 
-      {/* Synchronized Legend List */}
+      {/* Synchronized Legend List with Micro Progress Tracks */}
       <div className="flex-1 w-full space-y-1.5 min-w-0">
         {arcs.map((arc, i) => {
           const isActive = activeIdx === i;
@@ -141,23 +202,41 @@ export function InteractiveDonutChart({
               onMouseEnter={() => setHoveredIdx(i)}
               onMouseLeave={() => setHoveredIdx(null)}
               onClick={() => onSelectSlice?.(arc.label)}
-              className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+              className={`w-full rounded-xl px-2.5 py-2 text-left text-xs transition-all cursor-pointer border ${
                 isActive
-                  ? 'bg-[var(--surface-muted)] text-[var(--ink-primary)]'
-                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]/60'
+                  ? 'bg-[var(--surface-muted)] border-[var(--border-hairline)] text-[var(--ink-primary)] shadow-2xs'
+                  : 'border-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]/60'
               }`}
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-xs shrink-0" style={{ backgroundColor: arc.color }} />
-                <span className="truncate font-medium">{arc.label}</span>
-              </span>
-              <span className="flex items-center gap-2 shrink-0 font-mono-num">
-                <span className="font-semibold text-[var(--ink-primary)]">
-                  {fmtID(arc.value)}
-                  {unit}
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-xs shrink-0 transition-transform"
+                    style={{
+                      backgroundColor: arc.color,
+                      transform: isActive ? 'scale(1.15)' : 'scale(1)',
+                    }}
+                  />
+                  <span className="truncate font-medium">{arc.label}</span>
                 </span>
-                <span className="text-[var(--ink-muted)] w-10 text-right">{arc.pct}%</span>
-              </span>
+                <span className="flex items-center gap-2 shrink-0 font-mono-num">
+                  <span className="font-bold text-[var(--ink-primary)]">
+                    {fmtID(arc.value)}
+                    {unit}
+                  </span>
+                  <span className="text-[var(--ink-secondary)] font-semibold w-11 text-right">{arc.pct}%</span>
+                </span>
+              </div>
+              <div className="mt-1.5 h-1 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.max(2, arc.pct)}%`,
+                    backgroundColor: arc.color,
+                    opacity: activeIdx >= 0 && !isActive ? 0.4 : 0.9,
+                  }}
+                />
+              </div>
             </button>
           );
         })}

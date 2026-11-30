@@ -2,6 +2,7 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Check,
+  Copy,
   Database,
   Download,
   Edit3,
@@ -10,6 +11,7 @@ import {
   KeyRound,
   Link2,
   Lock,
+  Mail,
   Palette,
   Plus,
   RefreshCw,
@@ -30,12 +32,14 @@ import {
   ThemeMode,
 } from '../../types/lab';
 import {
+  ADMIN_EMAIL,
   buildSpreadsheetEditUrl,
   DEFAULT_ANNOUNCEMENTS,
   DEFAULT_APP_SETTINGS,
   DEFAULT_PORTAL_PASSWORD_HASH,
   DEFAULT_SECURITY_QUESTION,
   DEFAULT_SPREADSHEET_SOURCES,
+  DEFAULT_USERNAME,
   extractGoogleSheetInfo,
   PORTAL_LINKS,
   RECOVERY_HASH,
@@ -51,6 +55,8 @@ interface PengaturanViewProps {
   onUpdateSettings: (next: AppSettings) => void;
   theme: ThemeMode;
   onChangeTheme: (t: ThemeMode) => void;
+  surfaceStyle?: 'solid' | 'blend';
+  onChangeSurfaceStyle?: (s: 'solid' | 'blend') => void;
   staffMode: boolean;
   onChangeStaffMode: (val: boolean) => void;
   sources: SpreadsheetSource[];
@@ -65,20 +71,22 @@ interface PengaturanViewProps {
 
 const KIND_LABELS: { id: SpreadsheetDatasetKind; label: string }[] = [
   { id: 'annual', label: 'Laporan Tahunan Lab (Beranda & Ringkasan)' },
+  { id: 'monthly', label: 'Rekap Bulanan (REKAP TAHUNAN)' },
+  { id: 'daily', label: 'Pemeriksaan Harian 2026 (LAB JAN–DES)' },
   { id: 'mutu', label: 'Indikator Mutu Waktu Tunggu' },
   { id: 'kelurahan', label: 'Tren Pemeriksaan per Kelurahan' },
   { id: 'stok', label: 'Stok Opname Reagensia' },
-  { id: 'monthly', label: 'Rekap Bulanan (REKAP TAHUNAN)' },
   { id: 'qc_hematologi', label: 'Standar Deviasi QC Hematologi' },
   { id: 'qc_kimia', label: 'Standar Deviasi QC Kimia Klinik' },
 ];
 
 const LINK_CAT_OPTIONS: { id: LinkCategory; label: string }[] = [
-  { id: 'laporan', label: 'Laporan & Spreadsheet' },
+  { id: 'laporan', label: 'Laporan, Arsip & Logbook' },
   { id: 'aplikasi', label: 'Aplikasi Kemenkes & TB/HIV' },
-  { id: 'stok', label: 'Stok & Kendali Mutu' },
+  { id: 'stok', label: 'Stok, Mutu & Peralatan Lab' },
   { id: 'link', label: 'Portal Pegawai & Daerah' },
   { id: 'catatan', label: 'Kalender & Catatan' },
+  { id: 'medsos', label: 'Media Sosial Puskesmas' },
 ];
 
 export function PengaturanView({
@@ -87,6 +95,8 @@ export function PengaturanView({
   onUpdateSettings,
   theme,
   onChangeTheme,
+  surfaceStyle = 'solid',
+  onChangeSurfaceStyle,
   staffMode,
   onChangeStaffMode,
   sources,
@@ -111,6 +121,7 @@ export function PengaturanView({
     heroKicker: settings.heroKicker,
     heroTitle: settings.heroTitle,
     heroDesc: settings.heroDesc,
+    serviceHours: settings.serviceHours || DEFAULT_APP_SETTINGS.serviceHours || '',
     autoSync: settings.autoSync,
     mutuTarget: settings.mutuTarget,
   });
@@ -122,6 +133,7 @@ export function PengaturanView({
       heroKicker: settings.heroKicker,
       heroTitle: settings.heroTitle,
       heroDesc: settings.heroDesc,
+      serviceHours: settings.serviceHours || DEFAULT_APP_SETTINGS.serviceHours || '',
       autoSync: settings.autoSync,
       mutuTarget: settings.mutuTarget,
     });
@@ -131,14 +143,16 @@ export function PengaturanView({
     kicker: 'Pemberitahuan Lab',
     title: '',
     desc: '',
-    meta: 'UPTD Puskesmas Sanga-sanga',
+    meta: 'UPTD Puskesmas Sanga-Sanga',
   });
 
   const saveGeneral = (e: FormEvent) => {
     e.preventDefault();
+    const cleanedHours = portalForm.serviceHours.trim() || DEFAULT_APP_SETTINGS.serviceHours || '';
     onUpdateSettings({
       ...settings,
       ...portalForm,
+      serviceHours: cleanedHours,
     });
     onNotify('Pengaturan umum & tampilan disimpan.');
   };
@@ -154,7 +168,7 @@ export function PengaturanView({
       kicker: 'Pemberitahuan Lab',
       title: '',
       desc: '',
-      meta: 'UPTD Puskesmas Sanga-sanga',
+      meta: 'UPTD Puskesmas Sanga-Sanga',
     });
     onNotify('Pengumuman baru ditambahkan ke Beranda.');
   };
@@ -322,6 +336,19 @@ export function PengaturanView({
   };
 
   // ---------- TAB 4: KEAMANAN & KUNCI PORTAL ----------
+  const [loginUsername, setLoginUsername] = useState(
+    settings.security.username || DEFAULT_USERNAME
+  );
+  const [recoveryEmail, setRecoveryEmail] = useState(
+    settings.security.recoveryEmail || ADMIN_EMAIL
+  );
+  const [emailWebhookUrl, setEmailWebhookUrl] = useState(
+    settings.security.emailWebhookUrl || ''
+  );
+  const [emailStatus, setEmailStatus] = useState<{
+    configured: boolean;
+    provider: string | null;
+  } | null>(null);
   const [curPw, setCurPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
@@ -329,8 +356,90 @@ export function PengaturanView({
   const [secAnswer, setSecAnswer] = useState('');
   const [newRecoveryCode, setNewRecoveryCode] = useState('');
 
+  useEffect(() => {
+    setLoginUsername(settings.security.username || DEFAULT_USERNAME);
+    setRecoveryEmail(settings.security.recoveryEmail || ADMIN_EMAIL);
+    setEmailWebhookUrl(settings.security.emailWebhookUrl || '');
+    setSecQuestion(settings.security.securityQuestion);
+  }, [settings.security]);
+
+  useEffect(() => {
+    if (tab !== 'keamanan') return;
+    let active = true;
+    const webhookParam = encodeURIComponent(settings.security.emailWebhookUrl || '');
+    fetch(`/api/auth/email-status?webhook=${webhookParam}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) {
+          setEmailStatus({
+            configured: Boolean(data.configured),
+            provider: data.provider || null,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setEmailStatus(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab, settings.security.emailWebhookUrl]);
+
   const isDefaultPassword = settings.security.passwordHash === DEFAULT_PORTAL_PASSWORD_HASH;
   const isDefaultRecovery = settings.security.recoveryHash === RECOVERY_HASH;
+
+  const updateAccountAndEmail = (e: FormEvent) => {
+    e.preventDefault();
+    const cleanUser = loginUsername.trim();
+    const cleanEmail = recoveryEmail.trim().toLowerCase();
+    const cleanWebhook = emailWebhookUrl.trim();
+
+    if (cleanUser.length < 3) {
+      onNotify('Username login minimal 3 karakter.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      onNotify('Masukkan alamat email pemulihan yang valid.');
+      return;
+    }
+    if (cleanWebhook && !cleanWebhook.startsWith('https://')) {
+      onNotify('URL Apps Script Webhook harus diawali https://.');
+      return;
+    }
+
+    onUpdateSettings({
+      ...settings,
+      security: {
+        ...settings.security,
+        username: cleanUser,
+        recoveryEmail: cleanEmail,
+        emailWebhookUrl: cleanWebhook,
+      },
+    });
+    onNotify('Username & email pemulihan berhasil disimpan.');
+  };
+
+  const copyAppsScriptMailCode = async () => {
+    const script = [
+      'function doPost(e) {',
+      '  var data = JSON.parse(e.postData.contents);',
+      '  MailApp.sendEmail({',
+      '    to: data.to,',
+      '    subject: data.subject,',
+      '    body: data.text,',
+      '    htmlBody: data.html',
+      '  });',
+      '  return ContentService.createTextOutput(JSON.stringify({ ok: true }))',
+      '    .setMimeType(ContentService.MimeType.JSON);',
+      '}',
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(script);
+      onNotify('Kode Apps Script pengiriman email disalin ke clipboard.');
+    } catch {
+      onNotify('Gagal menyalin otomatis. Salin manual dari dokumentasi Apps Script.');
+    }
+  };
 
   const updatePortalPassword = (e: FormEvent) => {
     e.preventDefault();
@@ -356,7 +465,7 @@ export function PengaturanView({
     setCurPw('');
     setNewPw('');
     setConfirmPw('');
-    onNotify('Kata sandi layar portal berhasil diperbarui.');
+    onNotify('Kata sandi aplikasi & portal berhasil diperbarui.');
   };
 
   const updateRecoveryConfig = (e: FormEvent) => {
@@ -378,14 +487,22 @@ export function PengaturanView({
     onUpdateSettings({
       ...settings,
       security: {
+        username: DEFAULT_USERNAME,
+        recoveryEmail: ADMIN_EMAIL,
+        emailWebhookUrl: '',
         passwordHash: DEFAULT_PORTAL_PASSWORD_HASH,
         recoveryHash: RECOVERY_HASH,
         securityQuestion: DEFAULT_SECURITY_QUESTION,
         securityAnswerHash: SEC_ANSWER_HASH,
       },
     });
+    setLoginUsername(DEFAULT_USERNAME);
+    setRecoveryEmail(ADMIN_EMAIL);
+    setEmailWebhookUrl('');
     setSecQuestion(DEFAULT_SECURITY_QUESTION);
-    onNotify('Keamanan dikembalikan ke default (sandi: labpermata2026).');
+    onNotify(
+      `Keamanan dikembalikan ke default (username: ${DEFAULT_USERNAME}, sandi: labpermata2026).`
+    );
   };
 
   // ---------- TAB 5: BACKUP & RESET ----------
@@ -413,7 +530,21 @@ export function PengaturanView({
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
-        if (parsed.settings) onUpdateSettings({ ...DEFAULT_APP_SETTINGS, ...parsed.settings });
+        if (parsed.settings) {
+          const norm = (v: unknown, fb: string) =>
+            typeof v === 'string' && v.trim()
+              ? v.replace(/laboratorium\s+klinis/gi, 'Laboratorium Kesehatan Masyarakat')
+              : fb;
+          onUpdateSettings({
+            ...DEFAULT_APP_SETTINGS,
+            ...parsed.settings,
+            portalName: norm(parsed.settings.portalName, DEFAULT_APP_SETTINGS.portalName),
+            unitSubtitle: norm(parsed.settings.unitSubtitle, DEFAULT_APP_SETTINGS.unitSubtitle),
+            heroKicker: norm(parsed.settings.heroKicker, DEFAULT_APP_SETTINGS.heroKicker),
+            heroTitle: norm(parsed.settings.heroTitle, DEFAULT_APP_SETTINGS.heroTitle),
+            heroDesc: norm(parsed.settings.heroDesc, DEFAULT_APP_SETTINGS.heroDesc),
+          });
+        }
         if (Array.isArray(parsed.sources)) onUpdateSources(parsed.sources);
         if (Array.isArray(parsed.portalLinks)) onUpdatePortalLinks(parsed.portalLinks);
         onNotify('Konfigurasi, sumber spreadsheet, & link berhasil diimpor.');
@@ -1116,6 +1247,21 @@ export function PengaturanView({
                   className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--ink-primary)]"
                 />
               </div>
+              <div>
+                <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
+                  Jam Pelayanan Spesimen (Menu Tentang)
+                </label>
+                <textarea
+                  rows={4}
+                  value={portalForm.serviceHours}
+                  onChange={(e) => setPortalForm({ ...portalForm, serviceHours: e.target.value })}
+                  placeholder={DEFAULT_APP_SETTINGS.serviceHours}
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--ink-primary)] leading-relaxed"
+                />
+                <p className="text-[11px] text-[var(--ink-muted)] mt-1">
+                  Pisahkan setiap baris jadwal dengan Enter (otomatis tampil di menu Tentang). Kosongkan untuk kembali ke jadwal bawaan.
+                </p>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
@@ -1160,6 +1306,38 @@ export function PengaturanView({
               </div>
             </div>
 
+            {onChangeSurfaceStyle && (
+              <div className="text-xs pt-1">
+                <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
+                  Gaya Kartu KPI &amp; Grafik
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onChangeSurfaceStyle('solid')}
+                    className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                      surfaceStyle === 'solid'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--surface-muted)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    Solid Klasik (Awal)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeSurfaceStyle('blend')}
+                    className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                      surfaceStyle === 'blend'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--surface-muted)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    Menyatu Background
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2 text-xs pt-1">
               <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] px-3 py-2.5 cursor-pointer">
                 <span className="font-medium text-[var(--ink-primary)]">
@@ -1174,7 +1352,7 @@ export function PengaturanView({
               </label>
               <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] px-3 py-2.5 cursor-pointer">
                 <span className="font-medium text-[var(--ink-primary)]">
-                  Auto-sinkron Google Sheets saat aplikasi dibuka
+                  Auto-sinkron Google Sheets saat dibuka &amp; setiap 30 menit
                 </span>
                 <input
                   type="checkbox"
@@ -1297,22 +1475,37 @@ export function PengaturanView({
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
                 <KeyRound className="w-4 h-4 text-[var(--accent)]" />
-                <span>Status Kunci Layar Portal &amp; Kode Pemulihan</span>
+                <span>Status Login Aplikasi, Kunci Portal &amp; Reset Email</span>
               </div>
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Kata sandi layar portal:{' '}
+                Username:{' '}
+                <strong className="font-mono-num text-[var(--ink-primary)]">
+                  {settings.security.username || DEFAULT_USERNAME}
+                </strong>{' '}
+                · Kata sandi:{' '}
                 <strong className="font-mono-num text-[var(--ink-primary)]">
                   {isDefaultPassword ? 'labpermata2026 (Default Aktif)' : 'Sandi Kustom Aktif'}
                 </strong>{' '}
                 · Kode pemulihan:{' '}
                 <strong className="font-mono-num text-[var(--ink-primary)]">
-                  {isDefaultRecovery ? 'SANGASANGA-2026 (Default Aktif)' : 'Kode Pemulihan Kustom Aktif'}
+                  {isDefaultRecovery ? 'SANGASANGA-2026 (Default Aktif)' : 'Kustom Aktif'}
                 </strong>
               </p>
               <p className="text-[11px] text-[var(--ink-muted)]">
-                Pertanyaan keamanan aktif:{' '}
-                <span className="italic">{settings.security.securityQuestion}</span> (jawaban default:{' '}
-                <span className="font-mono-num font-semibold">sanga-sanga</span>)
+                Email pemulihan:{' '}
+                <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
+                  {settings.security.recoveryEmail || ADMIN_EMAIL}
+                </span>{' '}
+                · Layanan Email OTP Server:{' '}
+                <span
+                  className={`font-semibold ${
+                    emailStatus?.configured ? 'text-emerald-600' : 'text-amber-600'
+                  }`}
+                >
+                  {emailStatus?.configured
+                    ? `Aktif (${emailStatus.provider})`
+                    : 'Belum Dikonfigurasi (Gunakan SMTP/Resend atau Apps Script URL di bawah)'}
+                </span>
               </p>
             </div>
 
@@ -1323,7 +1516,7 @@ export function PengaturanView({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Kunci Layar Sekarang</span>
+                <span>Kunci / Keluar Akun</span>
               </button>
               <button
                 type="button"
@@ -1336,13 +1529,83 @@ export function PengaturanView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {/* Form Akun Login & Email Pemulihan */}
+            <form
+              onSubmit={updateAccountAndEmail}
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 space-y-3 text-xs"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[var(--ink-primary)]">
+                  Akun Login &amp; Email Reset Sandi
+                </h3>
+                <Mail className="w-4 h-4 text-[var(--accent)]" />
+              </div>
+              <div>
+                <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
+                  Username Login Aplikasi
+                </label>
+                <input
+                  type="text"
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                  placeholder="permatalab2026"
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-2 font-mono-num"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
+                  Email Pemulihan Password Baru
+                </label>
+                <input
+                  type="email"
+                  value={recoveryEmail}
+                  onChange={(e) => setRecoveryEmail(e.target.value)}
+                  placeholder="labpkmsangasanga@gmail.com"
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-2"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-[var(--ink-secondary)]">
+                    Google Apps Script Email URL (Opsional)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={copyAppsScriptMailCode}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Salin Script</span>
+                  </button>
+                </div>
+                <input
+                  type="url"
+                  value={emailWebhookUrl}
+                  onChange={(e) => setEmailWebhookUrl(e.target.value)}
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-2 font-mono-num"
+                />
+                <p className="text-[11px] text-[var(--ink-muted)] mt-1">
+                  Pasang Web App Google Apps Script atau isi variabel SMTP/Resend server agar kode OTP reset kata sandi otomatis terkirim ke email.
+                </p>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white font-semibold cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Simpan Akun &amp; Email</span>
+              </button>
+            </form>
+
+            {/* Form Ubah Sandi */}
             <form
               onSubmit={updatePortalPassword}
               className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 space-y-3 text-xs"
             >
               <h3 className="text-sm font-bold text-[var(--ink-primary)]">
-                Ubah Kata Sandi Layar Portal
+                Ubah Kata Sandi Login Portal
               </h3>
               <div>
                 <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
@@ -1389,12 +1652,13 @@ export function PengaturanView({
               </button>
             </form>
 
+            {/* Form Pertanyaan & Kode Pemulihan */}
             <form
               onSubmit={updateRecoveryConfig}
               className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 space-y-3 text-xs"
             >
               <h3 className="text-sm font-bold text-[var(--ink-primary)]">
-                Atur Pertanyaan Keamanan &amp; Kode Pemulihan
+                Pertanyaan Keamanan &amp; Kode Darurat
               </h3>
               <div>
                 <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
@@ -1409,19 +1673,19 @@ export function PengaturanView({
               </div>
               <div>
                 <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
-                  Jawaban Keamanan Baru (kosongkan jika tidak diubah)
+                  Jawaban Keamanan Baru (opsional)
                 </label>
                 <input
                   type="text"
                   value={secAnswer}
                   onChange={(e) => setSecAnswer(e.target.value)}
-                  placeholder="Misal: sanga-sanga"
+                  placeholder="Default: sanga-sanga"
                   className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-3 py-2"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-[var(--ink-secondary)] mb-1">
-                  Kode Pemulihan Darurat Baru (kosongkan jika tidak diubah)
+                  Kode Pemulihan Darurat Baru (opsional)
                 </label>
                 <input
                   type="text"
@@ -1436,7 +1700,7 @@ export function PengaturanView({
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white font-semibold cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>Simpan Konfigurasi Pemulihan</span>
+                <span>Simpan Pemulihan</span>
               </button>
             </form>
           </div>

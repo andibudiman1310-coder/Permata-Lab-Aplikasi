@@ -166,7 +166,7 @@ export function MultiLineChart({
                   x={padL - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[var(--ink-muted)] text-[10.5px] font-mono-num"
+                  className="fill-[var(--ink-secondary)] text-[10.5px] font-semibold font-mono-num"
                 >
                   {fmtID(t, digits)}
                   {unit}
@@ -226,7 +226,7 @@ export function MultiLineChart({
                   d={d}
                   fill="none"
                   stroke={sg.color}
-                  strokeWidth={2.4}
+                  strokeWidth={2.8}
                   strokeDasharray={sg.dashed ? '6 4' : undefined}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -266,7 +266,7 @@ export function MultiLineChart({
                 y={H - 10}
                 textAnchor="middle"
                 className={`text-[10.5px] font-mono-num ${
-                  hoverIdx === i ? 'fill-[var(--accent)] font-bold' : 'fill-[var(--ink-muted)]'
+                  hoverIdx === i ? 'fill-[var(--accent)] font-bold' : 'fill-[var(--ink-secondary)] font-medium'
                 }`}
               >
                 {lbl}
@@ -304,7 +304,7 @@ export function MultiLineChart({
               style={{
                 left: `${Math.min(78, Math.max(22, ((padL + colW * hoverIdx + colW / 2) / W) * 100))}%`,
               }}
-              className="pointer-events-none absolute top-1 -translate-x-1/2 z-20 min-w-[175px] rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 backdrop-blur-md px-3 py-2 shadow-lg text-xs"
+              className="pointer-events-none absolute top-1 -translate-x-1/2 z-20 min-w-[175px] rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-solid)]/95 backdrop-blur-md px-3 py-2 shadow-lg text-xs"
             >
               <div className="font-semibold text-[var(--ink-primary)] mb-1 border-b border-[var(--border-hairline)] pb-1">
                 {labels[hoverIdx]}

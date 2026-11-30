@@ -21,6 +21,9 @@ export interface AnnouncementItem {
 }
 
 export interface PortalSecuritySettings {
+  username: string;
+  recoveryEmail: string;
+  emailWebhookUrl?: string;
   passwordHash: string;
   recoveryHash: string;
   securityQuestion: string;
@@ -33,6 +36,7 @@ export interface AppSettings {
   heroKicker: string;
   heroTitle: string;
   heroDesc: string;
+  serviceHours?: string;
   autoSync: boolean;
   mutuTarget: number;
   announcements: AnnouncementItem[];
@@ -63,7 +67,7 @@ export interface SpreadsheetSource {
   lastSyncedAt?: string;
 }
 
-export type LinkCategory = 'laporan' | 'aplikasi' | 'stok' | 'link' | 'catatan';
+export type LinkCategory = 'laporan' | 'aplikasi' | 'stok' | 'link' | 'catatan' | 'medsos';
 
 export interface AnnualReportData {
   years: number[];

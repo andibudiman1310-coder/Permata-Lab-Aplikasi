@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ShieldCheck, Target, TrendingUp } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, ShieldCheck, Target, TrendingUp } from 'lucide-react';
 import { MutuYearMap } from '../../types/lab';
 import { fmtID, MONTHS_SHORT } from '../../data/labData';
 import { AnimatedNumber } from '../charts/AnimatedNumber';
@@ -70,21 +70,20 @@ export function MutuView({ data, live, defaultTarget = 80 }: MutuViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-muted)] p-1 text-xs font-semibold">
-            {years.map((y) => (
-              <button
-                key={y}
-                type="button"
-                onClick={() => setSelectedYear(y)}
-                className={`px-3 py-1 rounded-lg cursor-pointer ${
-                  activeYear === y
-                    ? 'bg-[var(--surface)] text-[var(--ink-primary)] shadow-xs'
-                    : 'text-[var(--ink-muted)]'
-                }`}
-              >
-                {y}
-              </button>
-            ))}
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-1.5 text-xs">
+            <span className="text-[var(--ink-muted)]">Tahun:</span>
+            <select
+              aria-label="Pilih Tahun Indikator Mutu"
+              value={activeYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              className="font-mono-num font-bold text-[var(--ink-primary)] bg-transparent focus:outline-none cursor-pointer"
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-1.5 text-xs">
@@ -107,36 +106,81 @@ export function MutuView({ data, live, defaultTarget = 80 }: MutuViewProps) {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4">
-          <p className="text-xs text-[var(--ink-muted)]">Rata-rata Capaian {activeYear}</p>
-          <p className="text-2xl font-bold text-[var(--ink-primary)] mt-1">
-            <AnimatedNumber value={summary.avg} digits={1} suffix="%" />
-          </p>
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Rata-rata Capaian {activeYear}</p>
+              <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <p className="text-2xl font-bold text-[var(--ink-primary)] mt-1.5">
+              <AnimatedNumber value={summary.avg} digits={1} suffix="%" />
+            </p>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
+              style={{ width: `${Math.min(100, Math.max(0, summary.avg))}%` }}
+            />
+          </div>
         </div>
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4">
-          <p className="text-xs text-[var(--ink-muted)]">Bulan Memenuhi Target (≥ {target}%)</p>
-          <p className="text-2xl font-bold text-emerald-600 mt-1">
-            <AnimatedNumber value={summary.hitTarget} />
-            <span className="text-sm font-normal text-[var(--ink-muted)] ml-1">
-              / {summary.filledCount} bln
+
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Memenuhi Target (≥ {target}%)</p>
+              <span className="w-7 h-7 rounded-lg bg-emerald-500/12 text-emerald-600 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <p className="text-2xl font-bold text-emerald-600 mt-1.5">
+              <AnimatedNumber value={summary.hitTarget} />
+              <span className="text-sm font-normal text-[var(--ink-muted)] ml-1">
+                / {summary.filledCount} bln
+              </span>
+            </p>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+              style={{
+                width: `${
+                  summary.filledCount > 0
+                    ? Math.round((summary.hitTarget / summary.filledCount) * 100)
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[var(--ink-muted)]">Capaian Tertinggi</p>
+            <span className="w-7 h-7 rounded-lg bg-teal-500/12 text-teal-600 flex items-center justify-center shrink-0">
+              <ArrowUpRight className="w-3.5 h-3.5" />
             </span>
-          </p>
-        </div>
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4">
-          <p className="text-xs text-[var(--ink-muted)]">Capaian Tertinggi</p>
+          </div>
           <p className="text-2xl font-bold text-[var(--ink-primary)] mt-1">
             <AnimatedNumber value={summary.maxItem.v} suffix="%" />
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+          <p className="text-[11px] font-medium text-[var(--ink-secondary)]">
             Bulan {MONTHS_SHORT[summary.maxItem.i]}
           </p>
         </div>
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4">
-          <p className="text-xs text-[var(--ink-muted)]">Capaian Terendah</p>
+
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[var(--ink-muted)]">Capaian Terendah</p>
+            <span className="w-7 h-7 rounded-lg bg-rose-500/12 text-rose-600 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-3.5 h-3.5" />
+            </span>
+          </div>
           <p className="text-2xl font-bold text-rose-600 mt-1">
             <AnimatedNumber value={summary.minItem.v} suffix="%" />
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+          <p className="text-[11px] font-medium text-[var(--ink-secondary)]">
             Bulan {MONTHS_SHORT[summary.minItem.i]}
           </p>
         </div>
@@ -146,9 +190,11 @@ export function MutuView({ data, live, defaultTarget = 80 }: MutuViewProps) {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-muted)]/65 p-4 flex items-start gap-3"
+        className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 flex items-start gap-3"
       >
-        <ShieldCheck className="w-5 h-5 text-[var(--accent)] shrink-0 mt-0.5" />
+        <span className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+          <ShieldCheck className="w-4 h-4" />
+        </span>
         <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
           Pada tahun <strong className="text-[var(--ink-primary)]">{activeYear}</strong>, sebanyak{' '}
           <strong className="text-[var(--ink-primary)]">
