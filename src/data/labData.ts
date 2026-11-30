@@ -1556,6 +1556,7 @@ export async function fetchQcData(): Promise<{ blocks: QcBlock[]; live: boolean 
   const parts = await Promise.all(
     SRC.map(async (src) => {
       const urls = [
+        `/api/sheets/csv?sheetId=${encodeURIComponent(QC_SID)}&gid=${encodeURIComponent(src.gid)}&mode=export&_=${Date.now()}`,
         `https://docs.google.com/spreadsheets/d/${QC_SID}/export?format=csv&gid=${src.gid}&_=${Date.now()}`,
         `https://docs.google.com/spreadsheets/d/${QC_SID}/gviz/tq?tqx=out:csv&gid=${src.gid}&_=${Date.now()}`,
       ];
@@ -2621,13 +2622,21 @@ export async function syncAllSpreadsheetSources(
         if (src.kind === 'qc_hematologi' || src.kind === 'qc_kimia') {
           let rows: string[][] | null = null;
           if (src.gid?.trim() && !src.sheetName?.trim()) {
-            try {
-              const exportUrl = `https://docs.google.com/spreadsheets/d/${src.sheetId}/export?format=csv&gid=${encodeURIComponent(
+            const candidateUrls = [
+              `/api/sheets/csv?sheetId=${encodeURIComponent(src.sheetId)}&gid=${encodeURIComponent(
                 src.gid.trim()
-              )}&_=${Date.now()}`;
-              rows = await fetchCsvRows(exportUrl);
-            } catch {
-              rows = null;
+              )}&mode=export&_=${Date.now()}`,
+              `https://docs.google.com/spreadsheets/d/${src.sheetId}/export?format=csv&gid=${encodeURIComponent(
+                src.gid.trim()
+              )}&_=${Date.now()}`,
+            ];
+            for (const candidateUrl of candidateUrls) {
+              try {
+                rows = await fetchCsvRows(candidateUrl);
+                if (rows.length) break;
+              } catch {
+                rows = null;
+              }
             }
           }
           if (!rows) {

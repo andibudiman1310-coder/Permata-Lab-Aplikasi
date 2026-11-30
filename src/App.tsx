@@ -242,6 +242,17 @@ export default function App() {
                 enabled: true,
               };
             }
+            if (
+              (def.id === 'primary-qc-hem' || def.id === 'primary-qc-kim') &&
+              saved.sheetId === def.sheetId
+            ) {
+              return {
+                ...saved,
+                gid: def.gid,
+                sheetName: undefined,
+                enabled: true,
+              };
+            }
             return saved;
           });
           parsed.forEach((s: SpreadsheetSource) => {

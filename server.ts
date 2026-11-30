@@ -161,6 +161,76 @@ async function startServer() {
     res.json({ configured, provider });
   });
 
+  app.get('/api/sheets/csv', async (req: Request, res: Response) => {
+    const sheetId = String(req.query.sheetId || '').trim();
+    const gid = String(req.query.gid || '').trim();
+    const sheet = String(req.query.sheet || '').trim();
+    const mode = req.query.mode === 'gviz' ? 'gviz' : 'export';
+
+    if (!/^[a-zA-Z0-9-_]{10,120}$/.test(sheetId)) {
+      res.status(400).send('Invalid sheetId');
+      return;
+    }
+    if (gid && !/^\d{1,20}$/.test(gid)) {
+      res.status(400).send('Invalid gid');
+      return;
+    }
+    if (sheet.length > 120) {
+      res.status(400).send('Invalid sheet name');
+      return;
+    }
+
+    let upstreamUrl = '';
+    if (mode === 'export' && !sheet) {
+      const targetGid = gid || '0';
+      upstreamUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${encodeURIComponent(
+        targetGid
+      )}&_=${Date.now()}`;
+    } else {
+      const params = new URLSearchParams({ tqx: 'out:csv', _: String(Date.now()) });
+      if (sheet) {
+        params.set('sheet', sheet);
+      } else {
+        params.set('gid', gid || '0');
+      }
+      upstreamUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?${params.toString()}`;
+    }
+
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        redirect: 'follow',
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status).send(`Upstream HTTP ${upstream.status}`);
+        return;
+      }
+      if (upstream.url) {
+        const finalUrl = new URL(upstream.url);
+        const host = finalUrl.hostname.toLowerCase();
+        if (
+          finalUrl.protocol !== 'https:' ||
+          (!host.endsWith('.google.com') &&
+            host !== 'google.com' &&
+            !host.endsWith('.googleusercontent.com'))
+        ) {
+          res.status(502).send('Unexpected upstream host');
+          return;
+        }
+      }
+      const csvText = await upstream.text();
+      if (csvText.length > 5 * 1024 * 1024 || /^\s*</.test(csvText)) {
+        res.status(502).send('Invalid CSV payload');
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.type('text/csv; charset=utf-8').send(csvText);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Upstream fetch error';
+      res.status(502).send(msg);
+    }
+  });
+
   app.post('/api/auth/request-reset', async (req: Request, res: Response) => {
     // Cleanup expired tokens
     const now = Date.now();
@@ -307,10 +377,19 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (_req: Request, res: Response) => {
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.sendFile(indexHtml);
       } else {
         res.status(404).send('Build output not found. Run npm run build first.');
